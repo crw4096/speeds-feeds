@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Machining speeds and feeds</title>
+<meta name="claude:search" content="A machining speeds and feeds calculator for end mills, drills and lathe turning. Pick an aluminum, steel, brass or bronze alloy, HSS or carbide tooling, a diameter and flute count, and it shows conservative, typical and aggressive surface feet per minute with the matching spindle RPM and feed rate, capped at the machine's top speed. A phone-first tool in cobalt blue and white, like a shop-floor SFM chart or RPM calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1240e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Speeds">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#eef1ff);--mute:light-dark(#4a5266,#a3abc4);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d3dbf5,#27314f);--co:#1240e0;--coi:light-dark(#1240e0,#8aa2ff);--hot:#d9361a;--warn:light-dark(#fff0eb,#2b1510)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2{line-height:1.05;margin:0}
+.num,.rpm,output{font-variant-numeric:tabular-nums}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.strip{background:var(--co);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px}
+.strip div{max-width:1100px;margin:0 auto}
+.strip h1{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.01em}
+.strip p{margin:6px 0 0;color:#dbe3ff;font-size:15px}
+</style>
+<header class="strip gut"><div>
+  <h1>Speeds &amp; feeds</h1>
+  <p>SFM to RPM and feed for mill, drill and lathe</p>
+</div></header>
+
+<style>
+main{max-width:1100px;margin:0 auto;display:grid;gap:8px 32px;padding-top:16px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
+@media(min-width:780px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);padding-top:28px}.ref{grid-column:1/-1}}
+.lbl{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14px 0 6px}
+#in>.lbl:first-child{margin-top:0}
+.two{display:flex;gap:12px}
+.two>div{flex:1}
+.lh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;margin:14px 0 6px}
+.lh .lbl{margin:0}
+.diarow{display:flex;gap:8px;align-items:center}
+.diarow #dia{flex:none;width:104px}
+.seg{position:relative;display:flex;background:var(--zone);border-radius:12px;padding:3px;gap:3px}
+.seg input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.seg label{flex:1;min-height:44px;display:grid;place-items:center;text-align:center;border-radius:9px;font-weight:600;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;padding:0 4px}
+.seg input:checked+label{background:var(--co);color:#fff}
+.seg input:focus-visible+label{outline:2px solid var(--coi);outline-offset:2px}
+select,input[type=text],input[type=number]{width:100%;font:inherit;font-size:17px;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);appearance:none;-webkit-appearance:none}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--coi);outline-offset:1px}
+.sel{position:relative}
+.sel::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.chips{flex:1;display:flex;gap:8px;overflow-x:auto;padding:2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:44px;min-width:56px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chips button.on{background:var(--co);border-color:var(--co);color:#fff}
+#diaOut{font-size:14px;color:var(--mute)}
+#diaOut.bad{color:var(--hot)}
+</style>
+<main class="gut">
+<section id="in" aria-label="Setup">
+  <span class="lbl" id="opL">Operation</span>
+  <div class="seg" role="radiogroup" aria-labelledby="opL">
+    <input type="radio" name="op" id="op-mill" value="mill"><label for="op-mill">End mill</label>
+    <input type="radio" name="op" id="op-drill" value="drill"><label for="op-drill">Drill</label>
+    <input type="radio" name="op" id="op-lathe" value="lathe"><label for="op-lathe">Lathe</label>
+  </div>
+
+  <label class="lbl" for="mat">Material</label>
+  <div class="sel"><select id="mat"></select></div>
+
+  <div class="two">
+    <div>
+      <span class="lbl" id="toolL">Tool</span>
+      <div class="seg" role="radiogroup" aria-labelledby="toolL">
+        <input type="radio" name="tool" id="tool-hss" value="hss"><label for="tool-hss">HSS</label>
+        <input type="radio" name="tool" id="tool-carb" value="carb"><label for="tool-carb">Carbide</label>
+      </div>
+    </div>
+    <div id="cutBox">
+      <span class="lbl" id="cutL">Cut</span>
+      <div class="seg" role="radiogroup" aria-labelledby="cutL">
+        <input type="radio" name="cut" id="cut-side" value="side"><label for="cut-side">Side</label>
+        <input type="radio" name="cut" id="cut-slot" value="slot"><label for="cut-slot">Slot</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="lh"><label class="lbl" for="dia" id="diaL">Cutter diameter</label><span id="diaOut" class="num"></span></div>
+  <div class="diarow">
+    <input id="dia" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="1/4">
+    <div id="chips" class="chips" aria-label="Common sizes"></div>
+  </div>
+
+  <div id="millOpts">
+    <span class="lbl" id="flL">Flutes</span>
+    <div class="seg" role="radiogroup" aria-labelledby="flL">
+      <input type="radio" name="fl" id="fl-1" value="1"><label for="fl-1">1</label>
+      <input type="radio" name="fl" id="fl-2" value="2"><label for="fl-2">2</label>
+      <input type="radio" name="fl" id="fl-3" value="3"><label for="fl-3">3</label>
+      <input type="radio" name="fl" id="fl-4" value="4"><label for="fl-4">4</label>
+      <input type="radio" name="fl" id="fl-5" value="5"><label for="fl-5">5</label>
+      <input type="radio" name="fl" id="fl-6" value="6"><label for="fl-6">6</label>
+    </div>
+  </div>
+</section>
+
+<style>
+#out h2{font-size:17px;font-weight:600;margin:6px 0 10px;color:var(--mute)}
+#rows{background:var(--zone);border-radius:16px;padding:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:14px 14px;border-radius:13px}
+.row+.row{margin-top:2px}
+.lvl{font-weight:700;font-size:17px}
+.lvl span{display:block;font-weight:500;color:var(--mute);font-size:14px}
+.rpm{font-size:clamp(30px,8vw,40px);font-weight:700;line-height:1;text-align:right;white-space:nowrap}
+.rpm small{font-size:14px;font-weight:600;color:var(--mute);margin-left:4px}
+.sub{grid-column:1/-1;font-size:14px;color:var(--mute);margin-top:4px}
+.sub b{color:var(--ink);font-weight:600}
+.row.typ{background:var(--co);color:#fff}
+.row.typ .lvl span,.row.typ small,.row.typ .sub{color:#dbe3ff}
+.row.typ .sub b{color:#fff}
+.cap{display:inline-block;vertical-align:middle;background:var(--hot);color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:2px 6px;margin-right:8px;position:relative;top:-4px}
+.empty{padding:22px 16px;color:var(--mute)}
+.note{font-size:15px;color:var(--mute);margin:12px 2px 0}
+.w{background:var(--warn);border-radius:12px;padding:10px 14px;margin:10px 0 0;font-size:15px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:6px}
+.pair output{display:block;font-size:15px;color:var(--mute);margin-top:6px;min-height:22px}
+.pair output b{color:var(--ink);font-size:17px}
+</style>
+<section id="out" aria-label="Results">
+  <h2 id="sum"></h2>
+  <div id="rows" aria-live="polite"></div>
+  <p id="feedNote" class="note"></p>
+  <div id="warn"></div>
+  <div class="pair">
+    <div>
+      <label class="lbl" for="csfm">Your own SFM</label>
+      <input id="csfm" type="number" inputmode="decimal" min="1" placeholder="e.g. 300">
+      <output id="cout" for="csfm"></output>
+    </div>
+    <div>
+      <label class="lbl" for="maxrpm" id="maxL">Mill max RPM</label>
+      <input id="maxrpm" type="number" inputmode="numeric" min="0" placeholder="no limit">
+      <output id="mout">Set to your machine</output>
+    </div>
+  </div>
+  <p id="mnote" class="note"></p>
+</section>
+
+<style>
+.ref{border-top:1px solid var(--line);margin-top:22px;padding-top:18px;font-size:15px;color:var(--mute)}
+.ref h2{font-size:17px;color:var(--ink);margin-bottom:8px}
+.ref p{margin:0 0 10px;max-width:70ch}
+.ref b{color:var(--ink)}
+</style>
+<section class="ref">
+  <h2>How it's worked out</h2>
+  <p><b>RPM = SFM × 12 ÷ (π × D)</b>, about 3.82 × SFM ÷ D, with D in inches: the cutter or drill diameter on a mill or drill press, the work diameter on a lathe.</p>
+  <p><b>Feed:</b> end mill IPM = RPM × flutes × chip load per tooth; drill IPM = RPM × feed per rev. Flute count changes the feed, not the SFM or RPM. When a speed is capped at your machine's max, the feed is figured at the capped RPM so the chip load stays right.</p>
+  <p>Speeds and chip loads are starting ranges in line with typical published charts for HSS and carbide. Your tool maker's numbers win. Start conservative on a light or benchtop machine; rigidity, stickout, coolant and depth of cut all move the right answer.</p>
+</section>
+</main>
+
+<script>
+{
+// SFM ranges per operation: [HSS low, HSS high, carbide low, carbide high]
+// c = chip-load class: al aluminum, br brass/bronze, st softer steels, hd harder steels and austenitic stainless
+const MATS=[
+ {id:'al6061',g:'Aluminum',n:'6061-T6',c:'al',mill:[250,600,600,1500],drill:[200,350,400,800],turn:[300,700,700,2000],note:'The everyday shop aluminum. Lubricate (mist, WD-40 or cutting fluid) so chips don\u2019t weld to the edge.'},
+ {id:'al7075',g:'Aluminum',n:'7075-T6',c:'al',mill:[250,550,600,1400],drill:[175,325,375,750],turn:[300,650,700,1800],note:'Harder and cleaner-cutting than 6061, with a better finish.'},
+ {id:'al2024',g:'Aluminum',n:'2024-T3 / T351',c:'al',mill:[250,500,550,1300],drill:[175,300,350,700],turn:[250,600,650,1600],note:'Cuts cleanly; a little harder on edges than 6061.'},
+ {id:'al5052',g:'Aluminum',n:'5052 / 3003 (soft sheet)',c:'al',mill:[250,500,500,1200],drill:[175,300,350,650],turn:[250,600,600,1500],note:'Soft and gummy. Sharp, polished tools and plenty of lubricant keep it from smearing.'},
+ {id:'alcast',g:'Aluminum',n:'Cast (MIC-6, A356)',c:'al',mill:[200,400,500,1000],drill:[150,250,300,600],turn:[200,500,500,1200],note:'Cast tool plate and castings. Silicon in castings wears edges, so carbide pays off.'},
+ {id:'st12l14',g:'Steel',n:'12L14 (leaded free-machining)',c:'st',mill:[120,180,400,700],drill:[100,150,300,500],turn:[150,250,500,1000],note:'Cuts beautifully. Leaded, so don\u2019t weld it.'},
+ {id:'st1018',g:'Steel',n:'1018 / A36 (low carbon)',c:'st',mill:[80,110,350,550],drill:[70,100,250,400],turn:[100,150,450,800],note:'Can tear and smear. Sharp tools and a real feed finish better than slow, light cuts.'},
+ {id:'st1045',g:'Steel',n:'1045 (medium carbon)',c:'st',mill:[60,90,300,450],drill:[55,80,220,350],turn:[80,120,400,700],note:'General-purpose shafting steel.'},
+ {id:'st4140a',g:'Steel',n:'4140 annealed',c:'st',mill:[55,80,250,400],drill:[50,70,200,300],turn:[70,110,350,600],note:'Chrome-moly in the soft state. Tough but predictable.'},
+ {id:'st4140h',g:'Steel',n:'4140 pre-hard (28\u201332 HRC)',c:'hd',mill:[35,55,200,325],drill:[30,50,150,250],turn:[50,80,300,500],note:'Carbide strongly preferred; HSS wears fast at this hardness.'},
+ {id:'sttool',g:'Steel',n:'O1 / A2 tool steel, annealed',c:'hd',mill:[40,60,175,300],drill:[35,55,150,250],turn:[50,80,250,450],note:'Annealed, before heat treat.'},
+ {id:'ss303',g:'Steel',n:'303 stainless',c:'st',mill:[60,90,250,400],drill:[50,75,200,300],turn:[80,120,350,600],note:'The free-machining stainless.'},
+ {id:'ss304',g:'Steel',n:'304 stainless',c:'hd',mill:[40,65,200,350],drill:[35,55,150,250],turn:[50,90,300,500],note:'Work-hardens. Keep the tool cutting at a steady feed; rubbing or dwelling glazes the surface.'},
+ {id:'ss316',g:'Steel',n:'316 stainless',c:'hd',mill:[35,55,175,300],drill:[30,50,130,220],turn:[45,80,275,450],note:'Like 304 and a bit gummier. Never let the tool rub.'},
+ {id:'br360',g:'Brass & bronze',n:'C360 free-machining brass',c:'br',mill:[200,350,500,1000],drill:[150,300,400,700],turn:[250,400,600,1200],note:'Positive-rake tools and drills can grab and pull in. Dub the cutting edge to zero rake.'},
+ {id:'br260',g:'Brass & bronze',n:'C260 cartridge brass',c:'br',mill:[120,200,350,600],drill:[100,175,250,450],turn:[150,250,400,800],note:'Stringier than 360 and grabs the same way. Zero-rake edges help.'},
+ {id:'br464',g:'Brass & bronze',n:'C464 naval brass',c:'br',mill:[100,175,300,500],drill:[90,150,225,400],turn:[125,225,350,650],note:'Tougher than 360; expect longer chips.'},
+ {id:'bz932',g:'Brass & bronze',n:'C932 bearing bronze (SAE 660)',c:'br',mill:[150,250,400,700],drill:[125,225,300,550],turn:[175,300,500,900],note:'Machines easily. Can grab like brass.'}
+];
+// End mill chip load per tooth, inches: [diameter, low, high]
+const MILL={
+ al:[[.0625,.0004,.0008],[.125,.0008,.0015],[.25,.0015,.0025],[.375,.0025,.0035],[.5,.003,.0045],[.75,.004,.006],[1,.005,.007]],
+ br:[[.0625,.0003,.0006],[.125,.0006,.0012],[.25,.0012,.002],[.375,.0018,.0028],[.5,.0025,.0035],[.75,.003,.0045],[1,.004,.0055]],
+ st:[[.0625,.0002,.0004],[.125,.0004,.0008],[.25,.0008,.0015],[.375,.0012,.002],[.5,.0018,.0028],[.75,.0025,.0035],[1,.003,.0045]],
+ hd:[[.0625,.00015,.0003],[.125,.0003,.0006],[.25,.0006,.0012],[.375,.001,.0017],[.5,.0014,.0022],[.75,.002,.003],[1,.0025,.0035]]
+};
+// Drill feed per rev for mild steel, inches, scaled by class
+const DRILL=[[.0625,.0005,.001],[.125,.001,.002],[.25,.002,.004],[.375,.003,.005],[.5,.004,.007],[.75,.005,.009],[1,.006,.011]];
+const DF={al:1.4,br:1.2,st:1,hd:.7};
+const LATHE={hss:{r:'.004\u2013.010',f:'.002\u2013.004',n:'HSS'},carb:{r:'.006\u2013.012',f:'.003\u2013.006',n:'carbide insert'}};
+const CHIPS={mill:['1/16','1/8','3/16','1/4','5/16','3/8','1/2','5/8','3/4','1'],drill:['1/16','1/8','3/16','1/4','5/16','3/8','7/16','1/2','5/8','3/4'],lathe:['1/4','1/2','3/4','1','1-1/4','1-1/2','2','3','4']};
+const OPS=['mill','drill','lathe'];
+const DEF={op:'mill',mat:'al6061',tool:'carb',fl:'3',cut:'side',dia:{mill:'1/4',drill:'1/4',lathe:'1'},max:{mill:'4000',drill:'3000',lathe:'2000'},csfm:''};
+const KEY='sfm-calc-v1';
+const K=12/Math.PI;
+const $=id=>document.getElementById(id);
+let S;
+
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function merge(d){
+  const s=JSON.parse(JSON.stringify(DEF));
+  if(d&&typeof d==='object'){
+    for(const k of ['op','mat','tool','fl','cut','csfm'])if(typeof d[k]==='string')s[k]=d[k];
+    for(const k of ['dia','max'])if(d[k]&&typeof d[k]==='object')for(const o of OPS)if(typeof d[k][o]==='string')s[k][o]=d[k][o];
+  }
+  if(!OPS.includes(s.op))s.op=DEF.op;
+  if(!MATS.some(m=>m.id===s.mat))s.mat=DEF.mat;
+  if(!['hss','carb'].includes(s.tool))s.tool=DEF.tool;
+  if(!/^[1-6]$/.test(s.fl))s.fl=DEF.fl;
+  if(!['side','slot'].includes(s.cut))s.cut=DEF.cut;
+  return s;
+}
+
+// "1/4", "0.375", ".5", "1-1/4", "1 1/4", "6mm", "0.25in", '1/2"'
+function parseDia(t){
+  t=String(t||'').trim().toLowerCase().replace(/["\u201d\u2033]/g,'').replace(/\s*(inches|inch|in)$/,'').trim();
+  let mm=false,v,m;
+  if(/mm$/.test(t)){mm=true;t=t.replace(/mm$/,'').trim()}
+  if(m=t.match(/^(\d+)\s*[- ]\s*(\d+)\s*\/\s*(\d+)$/))v=+m[1]+ +m[2]/+m[3];
+  else if(m=t.match(/^(\d+)\s*\/\s*(\d+)$/))v=+m[1]/+m[2];
+  else if(/^(\d+\.?\d*|\.\d+)$/.test(t))v=parseFloat(t);
+  else return NaN;
+  if(!isFinite(v)||v<=0)return NaN;
+  return mm?v/25.4:v;
+}
+function interp(tb,d){
+  if(d<=tb[0][0]){const r=d/tb[0][0];return[tb[0][1]*r,tb[0][2]*r]}
+  const z=tb[tb.length-1];
+  if(d>=z[0])return[z[1],z[2]];
+  for(let i=1;i<tb.length;i++)if(d<=tb[i][0]){const a=tb[i-1],b=tb[i],t=(d-a[0])/(b[0]-a[0]);return[a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2])]}
+}
+const rpmOf=(sfm,d)=>sfm*K/d;
+const sfmOf=(rpm,d)=>rpm*d/K;
+const r5=x=>Math.round(x/5)*5;
+const fR=n=>(n>=100?Math.round(n/10)*10:Math.round(n)).toLocaleString('en-US');
+const fS=n=>Math.round(n).toLocaleString('en-US');
+const fI=n=>n<10?n.toFixed(2):n.toFixed(1);
+const fC=n=>n.toFixed(4).replace(/^0/,'');
+
+function calc(s){
+  const m=MATS.find(x=>x.id===s.mat),op=s.op,d=parseDia(s.dia[op]),max=parseFloat(s.max[op]);
+  const r=m[op==='lathe'?'turn':op],[lo,hi]=s.tool==='hss'?[r[0],r[1]]:[r[2],r[3]];
+  const fl=+s.fl;
+  if(!(d>0))return{m,d,rows:null};
+  let cl=null,ipr=null;
+  if(op==='mill'){cl=interp(MILL[m.c],d);if(s.cut==='slot')cl=cl.map(x=>x*.75)}
+  if(op==='drill')ipr=interp(DRILL,d).map(x=>x*DF[m.c]);
+  const rows=[['Conservative',lo,0],['Typical',r5((lo+hi)/2),.5],['Aggressive',hi,1]].map(([name,sfm,t])=>{
+    const want=rpmOf(sfm,d),cap=max>0&&want>max,run=cap?max:want,o={name,sfm,want,cap,run,eff:sfmOf(run,d)};
+    if(cl){o.cl=cl[0]+t*(cl[1]-cl[0]);o.ipm=run*fl*o.cl}
+    if(ipr){o.ipr=ipr[0]+t*(ipr[1]-ipr[0]);o.ipm=run*o.ipr}
+    return o;
+  });
+  return{m,d,max,fl,rows};
+}
+
+function drawChips(){
+  $('chips').innerHTML=CHIPS[S.op].map(c=>'<button type="button" data-v="'+c+'">'+c+'\u2033</button>').join('');
+}
+
+function render(){
+  const op=S.op;
+  for(const n of ['op','tool','fl','cut']){const e=document.querySelector('input[name="'+n+'"][value="'+S[n]+'"]');if(e)e.checked=true}
+  $('mat').value=S.mat;
+  const act=document.activeElement;
+  if(act!==$('dia'))$('dia').value=S.dia[op];
+  if(act!==$('maxrpm'))$('maxrpm').value=S.max[op];
+  if(act!==$('csfm'))$('csfm').value=S.csfm;
+  $('diaL').textContent=op==='lathe'?'Work diameter':op==='drill'?'Drill diameter':'Cutter diameter';
+  $('maxL').textContent={mill:'Mill max RPM',drill:'Drill max RPM',lathe:'Lathe max RPM'}[op];
+  $('millOpts').hidden=$('cutBox').hidden=op!=='mill';
+  const cur=S.dia[op].trim();
+  for(const b of $('chips').children)b.classList.toggle('on',b.dataset.v===cur);
+
+  const R=calc(S),m=R.m,d=R.d,tool=S.tool==='hss'?'HSS':'Carbide';
+  const dTxt=S.dia[op].trim()+(/mm/i.test(S.dia[op])||/["\u2033]$/.test(S.dia[op].trim())?'':'\u2033');
+  const kind=op==='lathe'?'work':op==='drill'?'drill':'end mill'+', '+S.fl+' flute'+(S.fl==='1'?'':'s');
+  $('sum').textContent=d>0?m.n+' \u00b7 '+tool+' \u00b7 '+dTxt+' '+kind:m.n+' \u00b7 '+tool;
+  $('mnote').textContent=m.note;
+  const out=$('diaOut');
+  if(d>0){out.textContent='= '+d.toFixed(4)+'\u2033 \u00b7 '+(d*25.4).toFixed(2)+' mm';out.classList.remove('bad')}
+  else{out.textContent=S.dia[op].trim()?'Try 1/4, 0.375, 1-1/2 or 6mm':'';out.classList.toggle('bad',!!S.dia[op].trim())}
+
+  const warn=[];
+  if(!R.rows){
+    $('rows').innerHTML='<div class="empty">Enter a diameter to see speeds.</div>';
+    $('feedNote').textContent='';$('cout').textContent='';
+  }else{
+    $('rows').innerHTML=R.rows.map(o=>{
+      let sub='';
+      if(o.cap)sub+='Wants '+fR(o.want)+' RPM; at your max that\u2019s '+fS(o.eff)+' SFM. ';
+      if(o.cl!=null)sub+='Feed <b>'+fI(o.ipm)+' IPM</b> \u00b7 '+fC(o.cl)+'\u2033 per tooth';
+      if(o.ipr!=null)sub+='Feed <b>'+fC(o.ipr)+'\u2033 per rev</b> \u00b7 '+fI(o.ipm)+' IPM';
+      return '<div class="row'+(o.name==='Typical'?' typ':'')+'"><div class="lvl">'+o.name+'<span>'+fS(o.sfm)+' SFM</span></div>'
+        +'<div class="rpm">'+(o.cap?'<span class="cap">MAX</span>':'')+fR(o.run)+'<small>RPM</small></div>'
+        +(sub?'<div class="sub">'+sub+'</div>':'')+'</div>';
+    }).join('');
+    if(op==='mill')$('feedNote').textContent='Chip loads are for side milling at up to half the cutter width'+(S.cut==='slot'?', cut 25% for a full-width slot':'')+'. Go lighter with long stickout.';
+    else if(op==='drill')$('feedNote').textContent='Feeds are for jobber-length drills. Peck when deeper than about 3\u00d7 diameter.';
+    else{const L=LATHE[S.tool];$('feedNote').textContent='Feed per rev ('+L.n+'): roughing '+L.r+'\u2033, finishing '+L.f+'\u2033. Set RPM for the largest diameter you\u2019ll cut; facing toward center lowers the surface speed.'}
+    if(R.rows.every(o=>o.cap))warn.push('Your machine can\u2019t reach any of these speeds. Running at its max is fine; the feeds shown are figured at that speed.');
+    const c=parseFloat(S.csfm);
+    if(c>0){const w=rpmOf(c,d),cap=R.max>0&&w>R.max;$('cout').innerHTML='<b>'+fR(w)+'</b> RPM'+(cap?' \u00b7 over your max':'')}
+    else $('cout').textContent='';
+  }
+  if(op==='mill'&&m.c==='al'&&+S.fl>=4)warn.push('Four or more flutes can pack chips in aluminum. Two or three is the usual choice.');
+  $('warn').innerHTML=warn.map(t=>'<p class="w">'+t+'</p>').join('');
+}
+
+function update(){render();save()}
+function centerChip(){const c=$('chips'),b=c.querySelector('.on');if(b)c.scrollLeft+=b.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-b.offsetWidth)/2}
+
+function start(d){
+  S=merge(d&&typeof d==='object'&&d.op?d:load());
+  const groups=[...new Set(MATS.map(m=>m.g))];
+  $('mat').innerHTML=groups.map(g=>'<optgroup label="'+g+'">'+MATS.filter(m=>m.g===g).map(m=>'<option value="'+m.id+'">'+m.n+'</option>').join('')+'</optgroup>').join('');
+  drawChips();
+  document.addEventListener('change',e=>{
+    const t=e.target;
+    if(['op','tool','fl','cut'].includes(t.name)){S[t.name]=t.value;if(t.name==='op')drawChips();update();if(t.name==='op')centerChip()}
+    else if(t.id==='mat'){S.mat=t.value;update()}
+  });
+  $('dia').addEventListener('input',()=>{S.dia[S.op]=$('dia').value;update()});
+  $('maxrpm').addEventListener('input',()=>{S.max[S.op]=$('maxrpm').value;update()});
+  $('csfm').addEventListener('input',()=>{S.csfm=$('csfm').value;update()});
+  $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.dia[S.op]=b.dataset.v;$('dia').value=b.dataset.v;update()});
+  render();
+  centerChip();
+}
+
+window.__sfm={calc,parseDia,interp,MATS};
+const h=window.claude&&window.claude.hot;
+if(h&&h.snapshot)h.snapshot(()=>S);
+if(h&&h.ready)h.ready(start);else start(h&&h.data||null);
+
+// Offline support when hosted as a home-screen web app
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
