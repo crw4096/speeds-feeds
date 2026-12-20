@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Machining speeds and feeds</title>
-<meta name="claude:search" content="A machining speeds and feeds calculator for end mills, drills and lathe turning. Pick an aluminum, steel, brass or bronze alloy, HSS or carbide tooling, a diameter and flute count, and it shows conservative, typical and aggressive surface feet per minute with the matching spindle RPM and feed rate, capped at the machine's top speed. A phone-first tool in cobalt blue and white, like a shop-floor SFM chart or RPM calculator.">
+<meta name="claude:search" content="A machining speeds and feeds calculator for end mills, drills and lathe turning. Pick an aluminum, steel, brass or bronze alloy, each with a plain description of where it's sold, HSS or carbide tooling, a diameter and flute count, and it shows conservative, typical and aggressive surface feet per minute with the matching spindle RPM and feed rate, capped at the machine's top speed. A phone-first tool in cobalt blue and white, like a shop-floor SFM chart or RPM calculator.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1240e0">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -63,6 +63,7 @@ select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid 
 .chips button{flex:none;min-height:44px;min-width:56px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .chips button.on{background:var(--co);border-color:var(--co);color:#fff}
 #diaOut{font-size:14px;color:var(--mute)}
+#matWhat{font-size:14px;color:var(--mute);margin:6px 2px 0}
 #diaOut.bad{color:var(--hot)}
 </style>
 <main class="gut">
@@ -76,6 +77,7 @@ select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid 
 
   <label class="lbl" for="mat">Material</label>
   <div class="sel"><select id="mat"></select></div>
+  <p id="matWhat"></p>
 
   <div class="two">
     <div>
@@ -174,24 +176,25 @@ select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid 
 // SFM ranges per operation: [HSS low, HSS high, carbide low, carbide high]
 // c = chip-load class: al aluminum, br brass/bronze, st softer steels, hd harder steels and austenitic stainless
 const MATS=[
- {id:'al6061',g:'Aluminum',n:'6061-T6',c:'al',mill:[250,600,600,1500],drill:[200,350,400,800],turn:[300,700,700,2000],note:'The everyday shop aluminum. Lubricate (mist, WD-40 or cutting fluid) so chips don\u2019t weld to the edge.'},
- {id:'al7075',g:'Aluminum',n:'7075-T6',c:'al',mill:[250,550,600,1400],drill:[175,325,375,750],turn:[300,650,700,1800],note:'Harder and cleaner-cutting than 6061, with a better finish.'},
- {id:'al2024',g:'Aluminum',n:'2024-T3 / T351',c:'al',mill:[250,500,550,1300],drill:[175,300,350,700],turn:[250,600,650,1600],note:'Cuts cleanly; a little harder on edges than 6061.'},
- {id:'al5052',g:'Aluminum',n:'5052 / 3003 (soft sheet)',c:'al',mill:[250,500,500,1200],drill:[175,300,350,650],turn:[250,600,600,1500],note:'Soft and gummy. Sharp, polished tools and plenty of lubricant keep it from smearing.'},
- {id:'alcast',g:'Aluminum',n:'Cast (MIC-6, A356)',c:'al',mill:[200,400,500,1000],drill:[150,250,300,600],turn:[200,500,500,1200],note:'Cast tool plate and castings. Silicon in castings wears edges, so carbide pays off.'},
- {id:'st12l14',g:'Steel',n:'12L14 (leaded free-machining)',c:'st',mill:[120,180,400,700],drill:[100,150,300,500],turn:[150,250,500,1000],note:'Cuts beautifully. Leaded, so don\u2019t weld it.'},
- {id:'st1018',g:'Steel',n:'1018 / A36 (low carbon)',c:'st',mill:[80,110,350,550],drill:[70,100,250,400],turn:[100,150,450,800],note:'Can tear and smear. Sharp tools and a real feed finish better than slow, light cuts.'},
- {id:'st1045',g:'Steel',n:'1045 (medium carbon)',c:'st',mill:[60,90,300,450],drill:[55,80,220,350],turn:[80,120,400,700],note:'General-purpose shafting steel.'},
- {id:'st4140a',g:'Steel',n:'4140 annealed',c:'st',mill:[55,80,250,400],drill:[50,70,200,300],turn:[70,110,350,600],note:'Chrome-moly in the soft state. Tough but predictable.'},
- {id:'st4140h',g:'Steel',n:'4140 pre-hard (28\u201332 HRC)',c:'hd',mill:[35,55,200,325],drill:[30,50,150,250],turn:[50,80,300,500],note:'Carbide strongly preferred; HSS wears fast at this hardness.'},
- {id:'sttool',g:'Steel',n:'O1 / A2 tool steel, annealed',c:'hd',mill:[40,60,175,300],drill:[35,55,150,250],turn:[50,80,250,450],note:'Annealed, before heat treat.'},
- {id:'ss303',g:'Steel',n:'303 stainless',c:'st',mill:[60,90,250,400],drill:[50,75,200,300],turn:[80,120,350,600],note:'The free-machining stainless.'},
- {id:'ss304',g:'Steel',n:'304 stainless',c:'hd',mill:[40,65,200,350],drill:[35,55,150,250],turn:[50,90,300,500],note:'Work-hardens. Keep the tool cutting at a steady feed; rubbing or dwelling glazes the surface.'},
- {id:'ss316',g:'Steel',n:'316 stainless',c:'hd',mill:[35,55,175,300],drill:[30,50,130,220],turn:[45,80,275,450],note:'Like 304 and a bit gummier. Never let the tool rub.'},
- {id:'br360',g:'Brass & bronze',n:'C360 free-machining brass',c:'br',mill:[200,350,500,1000],drill:[150,300,400,700],turn:[250,400,600,1200],note:'Positive-rake tools and drills can grab and pull in. Dub the cutting edge to zero rake.'},
- {id:'br260',g:'Brass & bronze',n:'C260 cartridge brass',c:'br',mill:[120,200,350,600],drill:[100,175,250,450],turn:[150,250,400,800],note:'Stringier than 360 and grabs the same way. Zero-rake edges help.'},
- {id:'br464',g:'Brass & bronze',n:'C464 naval brass',c:'br',mill:[100,175,300,500],drill:[90,150,225,400],turn:[125,225,350,650],note:'Tougher than 360; expect longer chips.'},
- {id:'bz932',g:'Brass & bronze',n:'C932 bearing bronze (SAE 660)',c:'br',mill:[150,250,400,700],drill:[125,225,300,550],turn:[175,300,500,900],note:'Machines easily. Can grab like brass.'}
+ {id:'al6061',g:'Aluminum',n:'6061-T6',c:'al',mill:[250,600,600,1500],drill:[200,350,400,800],turn:[300,700,700,2000],w:'The standard machining aluminum from metal suppliers and yards: bar, plate and round.',note:'Lubricate (mist, WD-40 or cutting fluid) so chips don\u2019t weld to the edge.'},
+ {id:'al6063',g:'Aluminum',n:'6063-T5 (hardware-store bar)',c:'al',mill:[250,600,600,1500],drill:[200,350,400,800],turn:[300,700,700,2000],w:'What Home Depot and Lowe\u2019s sell as aluminum flat bar, angle and channel. An architectural extrusion alloy, softer than 6061.',note:'Softer and gummier than 6061. Sharp, polished tools and plenty of lubricant keep it from smearing.'},
+ {id:'al7075',g:'Aluminum',n:'7075-T6',c:'al',mill:[250,550,600,1400],drill:[175,325,375,750],turn:[300,650,700,1800],w:'High-strength aerospace aluminum. Costs more and usually has to be ordered.',note:'Harder and cleaner-cutting than 6061, with a better finish.'},
+ {id:'al2024',g:'Aluminum',n:'2024-T3 / T351',c:'al',mill:[250,500,550,1300],drill:[175,300,350,700],turn:[250,600,650,1600],w:'Aircraft aluminum, sold as bar and sheet by metal suppliers.',note:'Cuts cleanly; a little harder on edges than 6061.'},
+ {id:'al5052',g:'Aluminum',n:'5052 / 3003 (soft sheet)',c:'al',mill:[250,500,500,1200],drill:[175,300,350,650],turn:[250,600,600,1500],w:'Sheet and plate made for bending and forming, such as enclosures and boxes.',note:'Soft and gummy. Sharp, polished tools and plenty of lubricant keep it from smearing.'},
+ {id:'alcast',g:'Aluminum',n:'Cast (MIC-6, A356)',c:'al',mill:[200,400,500,1000],drill:[150,250,300,600],turn:[200,500,500,1200],w:'Cast tooling plate sold precision-flat for fixture plates and bases, plus sand and die castings.',note:'Silicon in castings wears edges, so carbide pays off.'},
+ {id:'st12l14',g:'Steel',n:'12L14 (leaded free-machining)',c:'st',mill:[120,180,400,700],drill:[100,150,300,500],turn:[150,250,500,1000],w:'Free-machining rod and hex from metal suppliers, for turned parts that won\u2019t be welded.',note:'Cuts beautifully. Leaded, so don\u2019t weld it.'},
+ {id:'st1018',g:'Steel',n:'1018 / A36 mild steel (hardware-store)',c:'st',mill:[80,110,350,550],drill:[70,100,250,400],turn:[100,150,450,800],w:'Plain low-carbon steel: hardware-store flat bar, angle and tube (hot rolled, usually ungraded) and cold-rolled 1018 from suppliers. Welds easily.',note:'Hot-rolled bar has hard, gritty mill scale on the surface: take the first pass deep enough to cut under it, or grind it off. Sharp tools and a real feed finish better than slow, light cuts.'},
+ {id:'st1045',g:'Steel',n:'1045 (medium carbon)',c:'st',mill:[60,90,300,450],drill:[55,80,220,350],turn:[80,120,400,700],w:'Medium-carbon steel for shafts, pins and parts that need to be tougher than mild steel.',note:'General-purpose shafting steel.'},
+ {id:'st4140a',g:'Steel',n:'4140 annealed',c:'st',mill:[55,80,250,400],drill:[50,70,200,300],turn:[70,110,350,600],w:'Chrome-moly alloy steel bought soft, usually for parts you\u2019ll harden later.',note:'Tough but predictable.'},
+ {id:'st4140h',g:'Steel',n:'4140 pre-hard (28\u201332 HRC)',c:'hd',mill:[35,55,200,325],drill:[30,50,150,250],turn:[50,80,300,500],w:'Chrome-moly sold already heat treated (often listed as 4140 HT or pre-hard), for tough shafts and tooling.',note:'Carbide strongly preferred; HSS wears fast at this hardness.'},
+ {id:'sttool',g:'Steel',n:'O1 / A2 tool steel, annealed',c:'hd',mill:[40,60,175,300],drill:[35,55,150,250],turn:[50,80,250,450],w:'Tool steel for knives, punches and dies, machined soft and hardened afterwards.',note:'Annealed, before heat treat.'},
+ {id:'ss303',g:'Steel',n:'303 stainless',c:'st',mill:[60,90,250,400],drill:[50,75,200,300],turn:[80,120,350,600],w:'Stainless rod made for machining. The one to buy for turned stainless parts.',note:'The free-machining stainless.'},
+ {id:'ss304',g:'Steel',n:'304 stainless',c:'hd',mill:[40,65,200,350],drill:[35,55,150,250],turn:[50,90,300,500],w:'The common stainless: sheet, tube, and kitchen and outdoor hardware.',note:'Work-hardens. Keep the tool cutting at a steady feed; rubbing or dwelling glazes the surface.'},
+ {id:'ss316',g:'Steel',n:'316 stainless',c:'hd',mill:[35,55,175,300],drill:[30,50,130,220],turn:[45,80,275,450],w:'Marine-grade stainless, more corrosion-resistant than 304.',note:'Like 304 and a bit gummier. Never let the tool rub.'},
+ {id:'br360',g:'Brass & bronze',n:'C360 free-machining brass',c:'br',mill:[200,350,500,1000],drill:[150,300,400,700],turn:[250,400,600,1200],w:'Most brass rod, hex and bar sold for machining.',note:'Positive-rake tools and drills can grab and pull in. Dub the cutting edge to zero rake.'},
+ {id:'br260',g:'Brass & bronze',n:'C260 cartridge brass',c:'br',mill:[120,200,350,600],drill:[100,175,250,450],turn:[150,250,400,800],w:'Brass sheet, strip and tube, including K&S hobby-shop strip. Made for forming, soldering and brazing.',note:'Stringier than 360 and grabs the same way. Zero-rake edges help.'},
+ {id:'br464',g:'Brass & bronze',n:'C464 naval brass',c:'br',mill:[100,175,300,500],drill:[90,150,225,400],turn:[125,225,350,650],w:'Tough, corrosion-resistant rod and plate for boat fittings and shafts.',note:'Tougher than 360; expect longer chips.'},
+ {id:'bz932',g:'Brass & bronze',n:'C932 bearing bronze (SAE 660)',c:'br',mill:[150,250,400,700],drill:[125,225,300,550],turn:[175,300,500,900],w:'Bearing bronze bushings and cored bar.',note:'Machines easily. Can grab like brass.'}
 ];
 // End mill chip load per tooth, inches: [diameter, low, high]
 const MILL={
@@ -294,6 +297,7 @@ function render(){
   const kind=op==='lathe'?'work':op==='drill'?'drill':'end mill'+', '+S.fl+' flute'+(S.fl==='1'?'':'s');
   $('sum').textContent=d>0?m.n+' \u00b7 '+tool+' \u00b7 '+dTxt+' '+kind:m.n+' \u00b7 '+tool;
   $('mnote').textContent=m.note;
+  $('matWhat').textContent=m.w;
   const out=$('diaOut');
   if(d>0){out.textContent='= '+d.toFixed(4)+'\u2033 \u00b7 '+(d*25.4).toFixed(2)+' mm';out.classList.remove('bad')}
   else{out.textContent=S.dia[op].trim()?'Try 1/4, 0.375, 1-1/2 or 6mm':'';out.classList.toggle('bad',!!S.dia[op].trim())}
